@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+set -e
+
+cat > Makefile <<'MAKEFILE'
+.PHONY: all build check distcheck clean
+
+PYTHON := python3
+
+all: build
+
+build:
+	$(PYTHON) -m platformio run
+
+check:
+	$(PYTHON) -m platformio run
+
+distcheck:
+	$(PYTHON) -m platformio run
+
+clean:
+	$(PYTHON) -m platformio run --target clean
+MAKEFILE
+
+python3 -m pip install --disable-pip-version-check platformio
+
+cat <<EOF
+PlatformIO build environment configured.
+Run 'make' to build the ESP32 firmware.
+EOF
