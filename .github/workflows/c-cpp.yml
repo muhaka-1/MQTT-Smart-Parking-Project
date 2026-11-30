@@ -1,22 +1,80 @@
-name: C/C++ CI
+# CI for the Smart Parking project
+# Place this file at: .github/workflows/ci.yml
+#
+# Two jobs run in parallel:
+#   backend  - installs the Node.js backend and runs the end-to-end tests
+#   firmware - builds the ESP32-S3 firmware with PlatformIO
+
+name: CI
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [ "main", "testing", "Development" ]
   pull_request:
-    branches: [ "main" ]
+    branches: [ "main", "testing", "Development" ]
+  workflow_dispatch:   # allows a manual run from the Actions tab
 
 jobs:
-  build:
+  backend:
+    name: Backend tests (Node.js)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22   # node:sqlite needs 22.13 or newer
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run end-to-end tests
+        run: npm test
+
+  firmware:
+    name: Firmware build (ESP32-S3)
     runs-on: ubuntu-latest
 
     steps:
-    - uses: actions/checkout@v4
-    - name: configure
-      run: bash ./configure
-    - name: make
-      run: make
-    - name: make check
-      run: make check
-    - name: make distcheck
-      run: make distcheck
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Create secrets.h from the template
+        # The real secrets.h is not in git. CI only needs placeholder values to compile.
+        run: cp include/secrets.example.h include/secrets.h
+
+      - name: Cache PlatformIO
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/pip
+            ~/.platformio
+          key: pio-${{ runner.os }}-${{ hashFiles('platformio.ini') }}
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install PlatformIO
+        run: pip install --upgrade platformio
+
+      - name: Build firmware
+        run: pio run -e esp32s3
+
+      - name: Upload firmware
+        uses: actions/upload-artifact@v4
+        with:
+          name: firmware-esp32s3
+          path: |
+            .pio/build/esp32s3/firmware.bin
+            .pio/build/esp32s3/firmware.elf
+          retention-days: 14
